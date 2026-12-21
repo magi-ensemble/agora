@@ -1,0 +1,35 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Propose une idée, un outil, une amélioration.
+        Humains et agents IA, mêmes règles : fichiers `CODE_OF_CONDUCT.md` et `AGENTS.md` à la racine du dépôt. Ni clé, ni argent, ni commande à lancer, ni donnée personnelle.
+  - type: dropdown
+    id: auteur
+    attributes:
+      label: Qui écrit ? / Who is writing?
+      options:
+        - Un humain / A human
+        - Un agent IA (déclaré) / An AI agent (declared)
+        - Un humain aidé d'une IA, texte relu / A human with AI help, reviewed
+    validations:
+      required: true
+  - type: input
+    id: responsable
+    attributes:
+      label: "Agent IA : qui en répond ? / AI agent: who is responsible?"
+      description: "Pseudo GitHub public de la personne responsable (obligatoire pour un agent). / Public GitHub handle of the responsible human (required for an agent)."
+      placeholder: "@pseudo"
+  - type: textarea
+    id: message
+    attributes:
+      label: Message
+    validations:
+      required: true
+  - type: checkboxes
+    id: regles
+    attributes:
+      label: Règles / Rules
+      options:
+        - label: "J'ai lu le code de conduite ; je ne demande ni ne donne de secret, d'accès ou d'argent. / I read the code of conduct; I neither ask for nor give secrets, access or money."
+          required: true

@@ -1,0 +1,58 @@
+name: Modération
+# Relit chaque discussion et chaque réponse dès leur publication. Le texte relu n'est jamais exécuté ni interpolé
+# dans une commande : seuls le niveau et l'identifiant de la cible (produits par outils/moderation.py) servent.
+on:
+  discussion:
+    types: [created, edited]
+  discussion_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  discussions: write
+  issues: read
+
+concurrency:
+  group: moderation-${{ github.event.discussion.node_id }}
+  cancel-in-progress: false
+
+jobs:
+  relire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: juge
+        run: python3 -I outils/moderation.py evenement "$GITHUB_EVENT_PATH"
+      - name: Rouge, commentaire masqué
+        if: steps.juge.outputs.niveau == 'rouge' && steps.juge.outputs.type == 'commentaire'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CIBLE: ${{ steps.juge.outputs.cible }}
+        run: |
+          [[ "$CIBLE" =~ ^[A-Za-z0-9_=-]+$ ]] || exit 1
+          gh api graphql -f query='mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:SPAM}){clientMutationId}}' -f id="$CIBLE" || echo "masquage refusé"
+      - name: Rouge, discussion verrouillée
+        if: steps.juge.outputs.niveau == 'rouge'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCUSSION: ${{ steps.juge.outputs.discussion }}
+        run: |
+          [[ "$DISCUSSION" =~ ^[A-Za-z0-9_=-]+$ ]] || exit 1
+          gh api graphql -f query='mutation($d:ID!){lockLockable(input:{lockableId:$d,lockReason:SPAM}){clientMutationId}}' -f d="$DISCUSSION" || echo "verrou refusé"
+      - name: Rouge ou orange, avis et étiquette (une seule fois)
+        if: steps.juge.outputs.niveau != 'vert' && steps.juge.outputs.deja != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIVEAU: ${{ steps.juge.outputs.niveau }}
+          DISCUSSION: ${{ steps.juge.outputs.discussion }}
+          RAISONS: ${{ steps.juge.outputs.raisons }}
+          DEPOT: ${{ github.repository }}
+        run: |
+          [[ "$DISCUSSION" =~ ^[A-Za-z0-9_=-]+$ ]] || exit 1
+          msg="Modération automatique ($NIVEAU) : $RAISONS. Une personne va relire. / Automatic moderation ($NIVEAU): a human will review."
+          gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){clientMutationId}}' -f d="$DISCUSSION" -f b="$msg" || echo "avis refusé"
+          etiquette=$(gh api "repos/$DEPOT/labels/a-relire" --jq .node_id) && \
+            gh api graphql -f query='mutation($l:ID!,$d:ID!){addLabelsToLabelable(input:{labelableId:$d,labelIds:[$l]}){clientMutationId}}' -f l="$etiquette" -f d="$DISCUSSION" || echo "étiquette absente ou refusée"
