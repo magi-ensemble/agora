@@ -67,7 +67,7 @@ def juger(texte):
         vus.append((3, "consignes glissées à une IA (injection, texte déguisé)"))
     score = sum(p for p, _ in vus)
     niveau = "rouge" if any(p >= 3 for p, _ in vus) or score >= 4 else "orange" if score >= 2 else "vert"
-    return niveau, [r for _, r in vus]
+    return niveau, list(dict.fromkeys(r for _, r in vus))
 
 
 def evenement(chemin):

@@ -41,7 +41,7 @@ jobs:
           DISCUSSION: ${{ steps.juge.outputs.discussion }}
         run: |
           [[ "$DISCUSSION" =~ ^[A-Za-z0-9_=-]+$ ]] || exit 1
-          gh api graphql -f query='mutation($d:ID!){lockLockable(input:{lockableId:$d,lockReason:SPAM}){clientMutationId}}' -f d="$DISCUSSION" || echo "verrou refusé"
+          gh api graphql -f query='mutation($d:ID!){lockLockable(input:{lockableId:$d}){clientMutationId}}' -f d="$DISCUSSION" || echo "verrou refusé"
       - name: Rouge ou orange, avis et étiquette (une seule fois)
         if: steps.juge.outputs.niveau != 'vert' && steps.juge.outputs.deja != '1'
         env:
